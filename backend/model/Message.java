@@ -14,6 +14,8 @@ public class Message {
     private boolean isSeen;
     private Timestamp sentAt;
     private Integer replyToMessageId;
+    private boolean isUnsent;
+    private boolean isPinned;
 
     // Getters and Setters
     public int getId() { return id; }
@@ -48,4 +50,10 @@ public class Message {
 
     public Integer getReplyToMessageId() { return replyToMessageId; }
     public void setReplyToMessageId(Integer replyToMessageId) { this.replyToMessageId = replyToMessageId; }
+    
+    public boolean isUnsent() { return isUnsent; }
+    public void setUnsent(boolean isUnsent) { this.isUnsent = isUnsent; }
+    
+    public boolean isPinned() { return isPinned; }
+    public void setPinned(boolean isPinned) { this.isPinned = isPinned; }
 }

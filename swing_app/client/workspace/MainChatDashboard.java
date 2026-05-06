@@ -100,22 +100,42 @@ public class MainChatDashboard extends JFrame {
         JMenuItem professional = new JMenuItem("✨ Viết chuyên nghiệp");
         JMenuItem concise = new JMenuItem("✨ Viết ngắn gọn");
         
+        concise.addActionListener(e -> {
+            String selected = tf.getSelectedText();
+            if (selected == null) selected = tf.getText();
+            final String finalSelected = selected;
+            new Thread(() -> {
+                String result = LLMClientService.getAIResponse("Hãy tóm tắt đoạn văn sau cực kỳ ngắn gọn, chỉ trả về kết quả: " + finalSelected);
+                SwingUtilities.invokeLater(() -> {
+                    if (tf.getSelectedText() != null) tf.replaceSelection(result);
+                    else tf.setText(result);
+                });
+            }).start();
+        });
+        
         fixSpelling.addActionListener(e -> {
             String selected = tf.getSelectedText();
             if (selected == null) selected = tf.getText();
             final String finalSelected = selected;
             new Thread(() -> {
-                String result = LLMClientService.getGeminiResponse("Sửa lỗi chính tả: " + finalSelected);
-                SwingUtilities.invokeLater(() -> tf.setText(result));
+                String result = LLMClientService.getAIResponse("Hãy sửa lỗi chính tả và ngữ pháp cho đoạn văn sau, chỉ trả về kết quả đã sửa: " + finalSelected);
+                SwingUtilities.invokeLater(() -> {
+                    if (tf.getSelectedText() != null) tf.replaceSelection(result);
+                    else tf.setText(result);
+                });
             }).start();
         });
+
         professional.addActionListener(e -> {
             String selected = tf.getSelectedText();
             if (selected == null) selected = tf.getText();
             final String finalSelected = selected;
             new Thread(() -> {
-                String result = LLMClientService.getGeminiResponse("Viết chuyên nghiệp: " + finalSelected);
-                SwingUtilities.invokeLater(() -> tf.setText(result));
+                String result = LLMClientService.getAIResponse("Hãy viết lại đoạn văn sau theo phong cách chuyên nghiệp, lịch sự, chỉ trả về kết quả: " + finalSelected);
+                SwingUtilities.invokeLater(() -> {
+                    if (tf.getSelectedText() != null) tf.replaceSelection(result);
+                    else tf.setText(result);
+                });
             }).start();
         });
         

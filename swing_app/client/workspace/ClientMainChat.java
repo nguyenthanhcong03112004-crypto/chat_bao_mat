@@ -11,6 +11,10 @@ import backend.model.Comment;
 import java.awt.*;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.ActionEvent;
 import java.awt.datatransfer.*;
 import java.awt.image.BufferedImage;
 import client.modals.UserProfileDialog;
@@ -185,6 +189,7 @@ public class ClientMainChat extends JFrame {
         mainCardPanel.add(homeView, "HOME");
         mainCardPanel.add(bookmarksView, "BOOKMARKS"); // Add new view
         mainCardPanel.add(notificationPanel, "NOTIFICATIONS");
+        mainCardPanel.add(createDriveManagementPanel(), "DRIVE");
 
         switchView("CHAT"); // Default view
 
@@ -538,11 +543,11 @@ public class ClientMainChat extends JFrame {
     }
 
     private JPanel createNavigationSidebar() {
-        JPanel navBar = new JPanel();
-        navBar.setLayout(new BoxLayout(navBar, BoxLayout.Y_AXIS));
-        navBar.setPreferredSize(new Dimension(240, 0));
-        navBar.setBackground(Color.decode("#1E293B")); // Dark slate
-        navBar.setBorder(new EmptyBorder(30, 0, 30, 0));
+        JPanel sidebar = new JPanel();
+        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+        sidebar.setPreferredSize(new Dimension(240, 0));
+        sidebar.setBackground(Color.decode("#1E293B"));
+        sidebar.setBorder(new EmptyBorder(30, 0, 30, 0));
 
         // App Logo/Title
         JLabel logo = new JLabel("🛡️ SecureChat");
@@ -550,72 +555,20 @@ public class ClientMainChat extends JFrame {
         logo.setForeground(Color.WHITE);
         logo.setBorder(new EmptyBorder(0, 25, 40, 0));
         logo.setAlignmentX(Component.LEFT_ALIGNMENT);
-        navBar.add(logo);
+        sidebar.add(logo);
 
-        String[] icons = { "🏠", "💬", "\ud83d\udd14", "👥", "🔖", "⚙️", "👤" };
-        String[] labels = { "Trang chủ", "Trò chuyện", "Thông báo", "Bạn bè",
-                "Thư viện bài viết", "Cài đặt", "Hồ sơ" };
+        sidebar.add(createSidebarButton("\ud83c\udfe0", "Trang chủ", "home"));
+        sidebar.add(createSidebarButton("\ud83d\udcac", "Trò chuyện", "chat"));
+        sidebar.add(createSidebarButton("\ud83d\udc65", "Bạn bè", "friends"));
+        sidebar.add(createSidebarButton("\ud83d\udcf0", "Bản tin", "feed"));
+        sidebar.add(createSidebarButton("\ud83d\udd16", "Thư viện bài viết", "bookmarks"));
+        sidebar.add(createSidebarButton("\u2699\ufe0f", "Cài đặt", "settings"));
+        sidebar.add(createSidebarButton("\ud83d\udc64", "Hồ sơ", "profile"));
+        sidebar.add(createSidebarButton("📁", "Google Drive", "drive"));
+        sidebar.add(Box.createVerticalGlue());
+        sidebar.add(createSidebarButton("\ud83d\udeaa", "Đăng xuất", "logout"));
 
-        for (int i = 0; i < icons.length; i++) {
-            boolean isActive = (i == 1);
-            JButton btn = createSidebarButton(icons[i], labels[i], isActive);
-            btn.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-            final int index = i;
-            final String iconLabel = icons[i];
-
-            // Store reference to notification button
-            if (iconLabel.equals("\ud83d\udd14")) {
-                notificationNavBtn = btn;
-            }
-
-            btn.addActionListener(e -> {
-                backend.util.Logger.info("Sidebar: Chuyển sang chế độ " + labels[index]);
-                // Update active state UI
-                for (Component c : navBar.getComponents()) {
-                    if (c instanceof JButton) {
-                        c.setBackground(null);
-                        c.setForeground(Color.decode("#94A3B8"));
-                        ((JButton) c).setBorder(new EmptyBorder(12, 25, 12, 25));
-                    }
-                }
-                btn.setBackground(Color.decode("#334155"));
-                btn.setForeground(Color.WHITE);
-                btn.setBorder(BorderFactory.createMatteBorder(0, 4, 0, 0, ACCENT_BLUE));
-
-                if (iconLabel.equals("🏠")) {
-                    switchView("HOME");
-                } else if (iconLabel.equals("💬")) {
-                    switchView("CHAT");
-                } else if (iconLabel.equals("\ud83d\udd14")) {
-                    switchView("NOTIFICATIONS");
-                } else if (iconLabel.equals("🔖")) {
-                    switchView("BOOKMARKS");
-                } else if (iconLabel.equals("⚙️")) {
-                    showSettingsDialog();
-                } else if (iconLabel.equals("👥")) {
-                    showAddFriendDialog();
-                } else if (iconLabel.equals("👤")) {
-                    UserProfileDialog dialog = new UserProfileDialog(ClientMainChat.this, currentUserId, currentUserId);
-                    dialog.setVisible(true);
-                }
-            });
-
-            navBar.add(btn);
-            navBar.add(Box.createVerticalStrut(8));
-        }
-
-        navBar.add(Box.createVerticalGlue());
-        JButton logoutBtn = createSidebarButton("🚪", "Đăng xuất", false);
-        logoutBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
-        logoutBtn.addActionListener(e -> {
-            Logger.info("ClientMainChat: Đang thực hiện đăng xuất...");
-            core.SessionManager.clearSession();
-            dispose();
-            core.MainApplication.showLogin();
-        });
-        navBar.add(logoutBtn);
-        return navBar;
+        return sidebar;
     }
 
     private void updateNotificationBadge(int unreadCount) {
@@ -646,13 +599,13 @@ public class ClientMainChat extends JFrame {
         header.setBackground(PANEL_WHITE);
         header.setBorder(new EmptyBorder(25, 20, 15, 20));
 
-        JLabel title = new JLabel("Cu\u1ed9c tr\u00f2 chuy\u1ec7n");
+        JLabel title = new JLabel("Cuộc trò chuyện");
         title.setFont(new Font("Segoe UI", Font.BOLD, 22));
         title.setForeground(TEXT_MAIN);
         header.add(title, BorderLayout.NORTH);
 
         JTextField searchField = new JTextField();
-        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "T\u00ecm ki\u1ebfm tin nh\u1eafn...");
+        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Tìm kiếm tin nhắn...");
         searchField.putClientProperty(FlatClientProperties.STYLE, "arc: 20");
         searchField.setBorder(new EmptyBorder(5, 12, 5, 12));
         searchField.setBackground(Color.decode("#F3F4F6"));
@@ -777,26 +730,38 @@ public class ClientMainChat extends JFrame {
         return convArea;
     }
 
-    private JButton createSidebarButton(String icon, String label, boolean active) {
+    private JButton createSidebarButton(String icon, String label, String type) {
         JButton btn = new JButton("  " + icon + "    " + label);
-        btn.setFont(new Font("Segoe UI Emoji", Font.BOLD, 15));
+        btn.setFont(new Font("Segoe UI", Font.BOLD, 15));
         btn.setHorizontalAlignment(SwingConstants.LEFT);
         btn.setContentAreaFilled(false);
         btn.setBorderPainted(false);
         btn.setOpaque(true);
         btn.setBackground(null);
-        btn.setForeground(active ? Color.WHITE : Color.decode("#94A3B8"));
+        btn.setForeground(Color.decode("#94A3B8"));
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btn.setFocusPainted(false);
         btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
         btn.setPreferredSize(new Dimension(240, 50));
+        btn.setBorder(new EmptyBorder(12, 25, 12, 25));
 
-        if (active) {
-            btn.setBackground(Color.decode("#334155"));
-            btn.setBorder(BorderFactory.createMatteBorder(0, 4, 0, 0, ACCENT_BLUE));
-        } else {
-            btn.setBorder(new EmptyBorder(12, 25, 12, 25));
-        }
+        btn.addActionListener(e -> {
+            backend.util.Logger.info("Sidebar: Chuyển sang chế độ " + label);
+            if ("logout".equals(type)) {
+                dispose();
+                core.MainApplication.showLogin();
+            } else if ("profile".equals(type)) {
+                showProfileSettingsDialog();
+            } else if ("settings".equals(type)) {
+                showSettingsDialog();
+            } else if ("friends".equals(type)) {
+                showAddFriendDialog();
+            } else if ("feed".equals(type)) {
+                switchView("HOME");
+            } else {
+                switchView(type.toUpperCase());
+            }
+        });
 
         return btn;
     }
@@ -839,10 +804,15 @@ public class ClientMainChat extends JFrame {
             showCallDialog(true, contact != null ? contact.name : "User");
         });
 
-        JButton summarizeBtn = createInputIconButton("✨");
-        summarizeBtn.setToolTipText("Tóm tắt đoạn chat");
+        JButton summarizeBtn = new JButton("\u2728 Tóm tắt");
+        summarizeBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        summarizeBtn.setBackground(new Color(245, 243, 255)); // purple-50
+        summarizeBtn.setForeground(new Color(124, 58, 237)); // purple-600
+        summarizeBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 50; borderWidth: 1; borderColor: #DDD6FE");
+        summarizeBtn.setToolTipText("AI Tóm tắt cuộc hội thoại");
+        summarizeBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         summarizeBtn.addActionListener(e -> handleSummarizeChat());
-
+        
         headerActions.add(summarizeBtn);
         headerActions.add(soundBtn);
         headerActions.add(audioCallBtn);
@@ -872,7 +842,7 @@ public class ClientMainChat extends JFrame {
 
         JPanel securityShield = new JPanel(new FlowLayout(FlowLayout.CENTER));
         securityShield.setOpaque(false);
-        JLabel shieldLabel = new JLabel("🔒 Tin nhắn được mã hóa đầu cuối (E2EE) bằng AES-256");
+        JLabel shieldLabel = new JLabel("\ud83d\udd12 Tin nhắn được mã hóa đầu cuối (E2EE) bằng AES-256");
         shieldLabel.setFont(new Font("Segoe UI", Font.ITALIC, 11));
         shieldLabel.setForeground(TEXT_SUB);
         shieldLabel.setBorder(new EmptyBorder(10, 0, 10, 0));
@@ -1083,7 +1053,8 @@ public class ClientMainChat extends JFrame {
                 audioTargetLine.open(format);
                 audioTargetLine.start();
 
-                recordedAudioFile = java.io.File.createTempFile("recorded_audio_", ".wav");
+                java.io.File audioDir = client.config.AppConfig.getSubDir("temp_audio");
+                recordedAudioFile = java.io.File.createTempFile("recorded_audio_", ".wav", audioDir);
                 tempAudioFiles.add(recordedAudioFile);
 
                 new Thread(() -> {
@@ -1675,18 +1646,45 @@ public class ClientMainChat extends JFrame {
                         com.google.gson.JsonObject data = json.getAsJsonObject("data");
                         String msgContent = data.get("content").getAsString();
                         String contentType = data.has("contentType") ? data.get("contentType").getAsString() : "TEXT";
-
+                        int senderId = data.get("senderId").getAsInt();
                         int msgId = data.has("id") ? data.get("id").getAsInt() : 0;
                         Integer replyId = data.has("replyToMessageId") && !data.get("replyToMessageId").isJsonNull() ? data.get("replyToMessageId").getAsInt() : null;
+                        
+                        String senderName = "Unknown";
+                        if (senderId == 0) {
+                            senderName = "🤖 SecureBot AI";
+                        } else if (data.has("senderName")) {
+                            senderName = data.get("senderName").getAsString();
+                        }
+
+                        // Kiểm tra xem tin nhắn có thuộc về cuộc hội thoại đang mở hay không
+                        boolean isRelevant = false;
+                        if (currentContact != null) {
+                            if (currentContact.isGroup && data.has("groupId") && data.get("groupId").getAsInt() == currentContact.id) {
+                                isRelevant = true;
+                            } else if (!currentContact.isGroup && senderId == currentContact.id) {
+                                isRelevant = true;
+                            }
+                        }
 
                         playNotificationSound();
-                        if ("TEXT".equals(contentType)) {
-                            String decryptedMessage = decryptMessageRSA(msgContent);
-                            SwingUtilities.invokeLater(() -> addBubble(decryptedMessage, false, (currentContact != null ? currentContact.name : "Unknown"), true, msgId, replyId));
-                        } else if ("IMAGE".equals(contentType)) {
-                            SwingUtilities.invokeLater(() -> addImageBubble(msgContent, null, false, null));
-                        } else if ("DRIVE_LINK".equals(contentType)) {
-                            SwingUtilities.invokeLater(() -> addDriveBubble(msgContent, false));
+                        final String finalSenderName = senderName;
+                        final String finalMsgContent = msgContent;
+                        final int finalMsgId = msgId;
+                        final Integer finalReplyId = replyId;
+                        
+                        if (isRelevant) {
+                            if ("TEXT".equals(contentType)) {
+                                String decryptedMessage = decryptMessageRSA(msgContent);
+                                SwingUtilities.invokeLater(() -> addBubble(decryptedMessage, false, finalSenderName, true, finalMsgId, finalReplyId));
+                            } else if ("IMAGE".equals(contentType)) {
+                                SwingUtilities.invokeLater(() -> addImageBubble(finalMsgContent, null, false, null, finalSenderName, true));
+                            } else if ("DRIVE_LINK".equals(contentType)) {
+                                SwingUtilities.invokeLater(() -> addDriveBubble(finalMsgContent, false));
+                            }
+                        } else {
+                            // Thông báo nếu có tin nhắn từ người khác
+                            SwingUtilities.invokeLater(() -> showToast("Tin nhắn mới từ " + finalSenderName));
                         }
                         sendSeenReceipt();
                     } else if ("IMAGE".equals(type)) {
@@ -1777,6 +1775,8 @@ public class ClientMainChat extends JFrame {
                             String msgContent = "";
                             String contentType = "TEXT";
                             String senderName = (currentContact != null) ? currentContact.name : "Unknown";
+                            int tempMessageId = -1;
+                            Integer tempReplyToId = null;
                             if (json.has("data")) {
                                 JsonObject dataObj = json.getAsJsonObject("data");
                                 msgContent = dataObj.has("content") ? dataObj.get("content").getAsString() : "";
@@ -1785,31 +1785,40 @@ public class ClientMainChat extends JFrame {
                                 if (dataObj.has("senderName")) {
                                     senderName = dataObj.get("senderName").getAsString();
                                 }
+                                if (dataObj.has("id")) tempMessageId = dataObj.get("id").getAsInt();
+                                if (dataObj.has("replyToMessageId") && !dataObj.get("replyToMessageId").isJsonNull()) {
+                                    tempReplyToId = dataObj.get("replyToMessageId").getAsInt();
+                                }
                             } else {
                                 if (json.has("content"))
                                     msgContent = json.get("content").getAsString();
                                 if (json.has("senderName"))
                                     senderName = json.get("senderName").getAsString();
+                                if (json.has("id")) tempMessageId = json.get("id").getAsInt();
                             }
 
                             final String finalSenderName = senderName;
+                            final int finalMessageId = tempMessageId;
+                            final Integer finalReplyToId = tempReplyToId;
                             final String finalContent = decryptMessageRSA(msgContent);
                             final String finalContentType = contentType;
                             SwingUtilities.invokeLater(() -> {
                                 if ("IMAGE".equalsIgnoreCase(finalContentType)) {
-                                    addImageBubble(finalContent, null, false, null, finalSenderName, false);
+                                    addImageBubble(finalContent, null, false, null, finalSenderName, false, finalMessageId > 0 ? finalMessageId : null);
                                 } else if ("VIDEO".equalsIgnoreCase(finalContentType)) {
                                     addVideoBubble(new java.io.File(finalContent).getName(), false,
-                                            new java.io.File(finalContent), finalSenderName, false);
+                                            new java.io.File(finalContent), finalSenderName, false, finalMessageId > 0 ? finalMessageId : null);
                                 } else if ("FILE".equalsIgnoreCase(finalContentType)
                                         || "DOCUMENT".equalsIgnoreCase(finalContentType)) {
                                     addDocumentBubble(new java.io.File(finalContent).getName(), false,
-                                            new java.io.File(finalContent), null, finalSenderName, false);
+                                            new java.io.File(finalContent), null, finalSenderName, false, finalMessageId > 0 ? finalMessageId : null);
                                 } else if ("AUDIO".equalsIgnoreCase(finalContentType)) {
                                     addAudioBubble("00:00", false, new java.io.File(finalContent), finalSenderName,
-                                            false);
+                                            false, finalMessageId > 0 ? finalMessageId : null);
+                                } else if ("DRIVE_LINK".equalsIgnoreCase(finalContentType)) {
+                                    addDriveBubble(finalContent, false, finalMessageId > 0 ? finalMessageId : null);
                                 } else {
-                                    addBubble(finalContent, false, finalSenderName, false);
+                                    addBubble(finalContent, false, finalSenderName, false, finalMessageId > 0 ? finalMessageId : null, finalReplyToId);
                                 }
                             });
                             sendSeenReceipt();
@@ -2055,44 +2064,9 @@ public class ClientMainChat extends JFrame {
         l.setBorder(new EmptyBorder(10, 18, 10, 18));
         b.add(l);
 
-        JPopupMenu msgMenu = new JPopupMenu();
-        JMenuItem pinItem = new JMenuItem("📌 Ghim tin nhắn");
-        pinItem.addActionListener(e -> pinMessage(txt));
-        msgMenu.add(pinItem);
-
-        JMenuItem replyItem = new JMenuItem("↩ Phản hồi");
-        replyItem.addActionListener(e -> {
-            pendingReplyToId = messageId;
-            pendingReplyText = txt;
-            replyTextLabel.setText(txt.length() > 50 ? txt.substring(0, 47) + "..." : txt);
-            replyPreviewPanel.setVisible(true);
-            inputField.requestFocus();
-        });
-        msgMenu.add(replyItem);
-
-        if (sent) {
-            msgMenu.addSeparator();
-            JMenuItem revokeItem = new JMenuItem("🔄 Thu hồi tin nhắn");
-            revokeItem.setForeground(Color.RED);
-            revokeItem.addActionListener(e -> {
-                int confirm = JOptionPane.showConfirmDialog(this, "Bạn có muốn thu hồi tin nhắn này trên mọi thiết bị?",
-                        "Xác nhận thu hồi", JOptionPane.YES_NO_OPTION);
-                if (confirm == JOptionPane.YES_OPTION) {
-                    if (isConnected && out != null) {
-                        out.println(buildJsonPayload("REVOKE_MESSAGE", txt));
-                    }
-                    removeMessageFromUI(txt); // Xóa cục bộ trên màn hình người gửi
-                }
-            });
-            msgMenu.add(revokeItem);
-        }
-        b.setComponentPopupMenu(msgMenu);
-        l.setComponentPopupMenu(msgMenu);
-
         JPanel msgWrapper = new JPanel();
         msgWrapper.setLayout(new BoxLayout(msgWrapper, BoxLayout.Y_AXIS));
         msgWrapper.setOpaque(false);
-        msgWrapper.add(b);
 
         if (sent) {
             JLabel statusLbl = new JLabel("Delivered");
@@ -2104,6 +2078,9 @@ public class ClientMainChat extends JFrame {
             msgWrapper.add(statusP);
             lastSentStatusLabel = statusLbl;
         }
+
+        JPanel rowPanel = attachActionMenu(b, txt, sent, messageId);
+        msgWrapper.add(rowPanel, 0); // Insert above statusLabel
 
         w.putClientProperty("msgContent", txt); // Lưu lại nội dung để tìm kiếm khi cần thu hồi
         w.add(msgWrapper);
@@ -2131,7 +2108,7 @@ public class ClientMainChat extends JFrame {
                 Object prop = wrapper.getClientProperty("msgContent");
                 if (prop != null && prop.toString().equals(contentToRevoke)) {
                     chatBody.remove(wrapper);
-                    showToast("Một tin nhắn đã được thu hồi.");
+                    showToast("Một tin nhắn đã được ẩn/thu hồi.");
                     break;
                 }
             }
@@ -2139,6 +2116,85 @@ public class ClientMainChat extends JFrame {
         chatBody.revalidate();
         chatBody.repaint();
     }
+
+    private JPanel attachActionMenu(JPanel b, String content, boolean sent, Integer messageId) {
+        JPopupMenu msgMenu = new JPopupMenu();
+        
+        JMenuItem replyItem = new JMenuItem("↩ Trả lời");
+        replyItem.addActionListener(e -> {
+            pendingReplyToId = messageId;
+            pendingReplyText = content;
+            replyTextLabel.setText(content.length() > 50 ? content.substring(0, 47) + "..." : content);
+            replyPreviewPanel.setVisible(true);
+            inputField.requestFocus();
+        });
+        msgMenu.add(replyItem);
+
+        JMenuItem saveItem = new JMenuItem("💾 Lưu tin nhắn");
+        saveItem.addActionListener(e -> {
+            if (isConnected && out != null && messageId != null) {
+                out.println(buildJsonPayload("SAVE_MESSAGE", String.valueOf(messageId)));
+                showToast("Đã lưu tin nhắn!");
+            }
+        });
+        msgMenu.add(saveItem);
+        
+        JMenuItem hideItem = new JMenuItem("👁️ Ẩn tin nhắn");
+        hideItem.addActionListener(e -> {
+            if (isConnected && out != null && messageId != null) {
+                out.println(buildJsonPayload("HIDE_MESSAGE", String.valueOf(messageId)));
+                removeMessageFromUI(content);
+            }
+        });
+        msgMenu.add(hideItem);
+        
+        JMenuItem pinItem = new JMenuItem("📌 Ghim tin nhắn");
+        pinItem.addActionListener(e -> {
+            if (isConnected && out != null && messageId != null) {
+                out.println(buildJsonPayload("PIN_MESSAGE", "{\"messageId\":" + messageId + ",\"isPinned\":true}"));
+            }
+        });
+        msgMenu.add(pinItem);
+
+        if (sent) {
+            msgMenu.addSeparator();
+            JMenuItem revokeItem = new JMenuItem("🔄 Gỡ tin nhắn");
+            revokeItem.setForeground(Color.RED);
+            revokeItem.addActionListener(e -> {
+                int confirm = JOptionPane.showConfirmDialog(this, "Bạn có muốn gỡ tin nhắn này cho mọi người?", "Xác nhận gỡ", JOptionPane.YES_NO_OPTION);
+                if (confirm == JOptionPane.YES_OPTION) {
+                    if (isConnected && out != null && messageId != null) {
+                        out.println(buildJsonPayload("UNSEND_MESSAGE", "{\"messageId\":" + messageId + "}"));
+                    }
+                    removeMessageFromUI(content); 
+                }
+            });
+            msgMenu.add(revokeItem);
+        }
+        
+        b.setComponentPopupMenu(msgMenu);
+
+        JButton actionBtn = new JButton("⋮");
+        actionBtn.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        actionBtn.setForeground(Color.GRAY);
+        actionBtn.setContentAreaFilled(false);
+        actionBtn.setBorderPainted(false);
+        actionBtn.setFocusPainted(false);
+        actionBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        actionBtn.addActionListener(e -> msgMenu.show(actionBtn, actionBtn.getWidth() / 2, actionBtn.getHeight() / 2));
+        
+        JPanel rowPanel = new JPanel(new FlowLayout(sent ? FlowLayout.RIGHT : FlowLayout.LEFT, 5, 0));
+        rowPanel.setOpaque(false);
+        if (sent) {
+            rowPanel.add(actionBtn);
+            rowPanel.add(b);
+        } else {
+            rowPanel.add(b);
+            rowPanel.add(actionBtn);
+        }
+        return rowPanel;
+    }
+
 
     private void addImageBubble(String imagePath, String text, boolean sent) {
         addImageBubble(imagePath, text, sent, null);
@@ -2156,6 +2212,11 @@ public class ClientMainChat extends JFrame {
 
     private void addImageBubble(String imagePath, String text, boolean sent, String expectedHash, String senderName,
             boolean saveToHistory) {
+        addImageBubble(imagePath, text, sent, expectedHash, senderName, saveToHistory, null);
+    }
+
+    private void addImageBubble(String imagePath, String text, boolean sent, String expectedHash, String senderName,
+            boolean saveToHistory, Integer messageId) {
         if (saveToHistory)
             saveMessageToHistory("IMAGE", imagePath, sent);
         if (saveToHistory && text != null && !text.isEmpty())
@@ -2222,7 +2283,8 @@ public class ClientMainChat extends JFrame {
         }
 
         b.add(contentPanel, BorderLayout.CENTER);
-        w.add(b);
+        w.putClientProperty("msgContent", imagePath);
+        w.add(attachActionMenu(b, imagePath, sent, messageId));
         chatBody.add(w);
 
         // Tính năng Click đúp để xem thời gian
@@ -2381,6 +2443,11 @@ public class ClientMainChat extends JFrame {
 
     private void addAudioBubble(String duration, boolean sent, java.io.File audioFile, String senderName,
             boolean saveToHistory) {
+        addAudioBubble(duration, sent, audioFile, senderName, saveToHistory, null);
+    }
+
+    private void addAudioBubble(String duration, boolean sent, java.io.File audioFile, String senderName,
+            boolean saveToHistory, Integer messageId) {
         if (saveToHistory && audioFile != null)
             saveMessageToHistory("AUDIO", audioFile.getAbsolutePath(), sent);
 
@@ -2475,7 +2542,9 @@ public class ClientMainChat extends JFrame {
                 return;
             }
             JFileChooser fc = new JFileChooser();
-            fc.setSelectedFile(new java.io.File("recorded_audio_" + System.currentTimeMillis() + ".wav"));
+            java.io.File downloadDir = client.config.AppConfig.getSubDir("Downloads");
+            fc.setCurrentDirectory(downloadDir);
+            fc.setSelectedFile(new java.io.File(downloadDir, "recorded_audio_" + System.currentTimeMillis() + ".wav"));
             if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
                 try {
                     java.nio.file.Files.copy(audioFile.toPath(), fc.getSelectedFile().toPath(),
@@ -2521,7 +2590,10 @@ public class ClientMainChat extends JFrame {
         JPanel msgWrapper = new JPanel();
         msgWrapper.setLayout(new BoxLayout(msgWrapper, BoxLayout.Y_AXIS));
         msgWrapper.setOpaque(false);
-        msgWrapper.add(b);
+
+        JPanel rowPanel = attachActionMenu(b, audioFile != null ? audioFile.getName() : "Audio", sent, messageId);
+        msgWrapper.add(rowPanel, 0);
+
         msgWrapper.add(reactionPanel);
 
         if (sent) {
@@ -2535,6 +2607,7 @@ public class ClientMainChat extends JFrame {
             lastSentStatusLabel = statusLbl;
         }
 
+        w.putClientProperty("msgContent", audioFile != null ? audioFile.getName() : "Audio");
         w.add(msgWrapper);
         chatBody.add(w);
         chatBody.add(Box.createVerticalStrut(10));
@@ -2549,11 +2622,16 @@ public class ClientMainChat extends JFrame {
 
     private void addVideoBubble(String fileName, boolean sent, java.io.File videoFile, boolean saveToHistory) {
         addVideoBubble(fileName, sent, videoFile,
-                (sent ? "Me" : (currentContact != null ? currentContact.name : "Unknown")), saveToHistory);
+                (sent ? "Me" : (currentContact != null ? currentContact.name : "Unknown")), saveToHistory, null);
     }
 
     private void addVideoBubble(String fileName, boolean sent, java.io.File videoFile, String senderName,
             boolean saveToHistory) {
+        addVideoBubble(fileName, sent, videoFile, senderName, saveToHistory, null);
+    }
+
+    private void addVideoBubble(String fileName, boolean sent, java.io.File videoFile, String senderName,
+            boolean saveToHistory, Integer messageId) {
         if (saveToHistory && videoFile != null)
             saveMessageToHistory("VIDEO", videoFile.getAbsolutePath(), sent);
 
@@ -2649,17 +2727,9 @@ public class ClientMainChat extends JFrame {
         });
         playIcon.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
-        JPopupMenu msgMenu = new JPopupMenu();
-        JMenuItem pinItem = new JMenuItem("📌 Ghim tin nhắn");
-        pinItem.addActionListener(e -> pinMessage("Video: " + fileName));
-        msgMenu.add(pinItem);
-        b.setComponentPopupMenu(msgMenu);
-        playerPanel.setComponentPopupMenu(msgMenu);
-
         JPanel msgWrapper = new JPanel();
         msgWrapper.setLayout(new BoxLayout(msgWrapper, BoxLayout.Y_AXIS));
         msgWrapper.setOpaque(false);
-        msgWrapper.add(b);
 
         if (sent) {
             JLabel statusLbl = new JLabel("Đã gửi");
@@ -2672,6 +2742,12 @@ public class ClientMainChat extends JFrame {
             lastSentStatusLabel = statusLbl;
         }
 
+        JPanel rowPanel = attachActionMenu(b, fileName, sent, messageId);
+        msgWrapper.add(rowPanel, 0);
+
+        playerPanel.setComponentPopupMenu(b.getComponentPopupMenu());
+
+        w.putClientProperty("msgContent", fileName);
         w.add(msgWrapper);
         chatBody.add(w);
         chatBody.add(Box.createVerticalStrut(10));
@@ -2700,6 +2776,12 @@ public class ClientMainChat extends JFrame {
     private void addDocumentBubble(String fileName, boolean sent, java.io.File file, String expectedHash,
             String senderName,
             boolean saveToHistory) {
+        addDocumentBubble(fileName, sent, file, expectedHash, senderName, saveToHistory, null);
+    }
+
+    private void addDocumentBubble(String fileName, boolean sent, java.io.File file, String expectedHash,
+            String senderName,
+            boolean saveToHistory, Integer messageId) {
         if (saveToHistory && file != null)
             saveMessageToHistory("FILE", file.getAbsolutePath(), sent);
 
@@ -2802,7 +2884,10 @@ public class ClientMainChat extends JFrame {
         JPanel msgWrapper = new JPanel();
         msgWrapper.setLayout(new BoxLayout(msgWrapper, BoxLayout.Y_AXIS));
         msgWrapper.setOpaque(false);
-        msgWrapper.add(b);
+        
+        JPanel rowPanel = attachActionMenu(b, fileName, sent, messageId);
+        msgWrapper.add(rowPanel, 0);
+
         msgWrapper.add(reactionPanel);
 
         if (sent) {
@@ -2816,6 +2901,7 @@ public class ClientMainChat extends JFrame {
             lastSentStatusLabel = statusLbl;
         }
 
+        w.putClientProperty("msgContent", fileName);
         w.add(msgWrapper);
         chatBody.add(w);
         chatBody.add(Box.createVerticalStrut(10));
@@ -3581,7 +3667,7 @@ public class ClientMainChat extends JFrame {
         iconLabel.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 48));
         iconLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JLabel modalTitle = new JLabel("Thiết lập Nhóm Bảo mật Mới", SwingConstants.CENTER);
+        JLabel modalTitle = new JLabel("🛡️ Thiết lập Nhóm Bảo mật Mới", SwingConstants.CENTER);
         modalTitle.setFont(new Font("Segoe UI", Font.BOLD, 20));
         modalTitle.setForeground(Color.WHITE);
         modalTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -3618,7 +3704,7 @@ public class ClientMainChat extends JFrame {
         body.setBorder(new EmptyBorder(25, 30, 15, 30));
 
         // -- STEP 1: Group Name --
-        JLabel step1Label = makeStepLabel("1", "Tên nhóm bảo mật", "🔑");
+        JLabel step1Label = makeStepLabel("1", "Tên nhóm bảo mật", "🛡️");
         body.add(step1Label);
         body.add(Box.createVerticalStrut(8));
 
@@ -3777,7 +3863,7 @@ public class ClientMainChat extends JFrame {
         body.add(Box.createVerticalStrut(20));
 
         // -- STEP 3: Security Config --
-        body.add(makeStepLabel("3", "Cấu hình bảo mật", "🛡️"));
+        body.add(makeStepLabel("3", "Cấu hình bảo mật", "⚙️"));
         body.add(Box.createVerticalStrut(8));
 
         JPanel secRow = new JPanel(new BorderLayout(10, 0));
@@ -3813,7 +3899,7 @@ public class ClientMainChat extends JFrame {
 
         JPanel incogInfo = new JPanel(new BorderLayout());
         incogInfo.setOpaque(false);
-        JLabel incogTitle = new JLabel("🕵️ Incognito Mode");
+        JLabel incogTitle = new JLabel("👁️‍🗨️ Incognito Mode");
         incogTitle.setFont(new Font("Segoe UI", Font.BOLD, 13));
         JLabel incogSub = new JLabel("Tự động xóa tin nhắn (OFF)");
         incogSub.setFont(new Font("Segoe UI", Font.PLAIN, 11));
@@ -3857,7 +3943,7 @@ public class ClientMainChat extends JFrame {
             layeredPane.repaint();
         });
 
-        JButton createBtn = new JButton("🔒 Tạo Nhóm");
+        JButton createBtn = new JButton("✅ Tạo Nhóm");
         createBtn.setFont(fontBold);
         createBtn.setBackground(ACCENT_BLUE);
         createBtn.setForeground(Color.WHITE);
@@ -4368,13 +4454,13 @@ public class ClientMainChat extends JFrame {
         body.setBorder(new EmptyBorder(22, 30, 10, 30));
 
         // ══ SECTION 1: Cài đặt Chung ══
-        body.add(makeSectionHeader("🌐", "Cài đặt Chung"));
+        body.add(makeSectionHeader("\ud83c\udf10", "C\u00e0i \u0111\u1eb7t Chung"));
         body.add(Box.createVerticalStrut(12));
 
         // Language dropdown
-        JPanel langRow = makeSettingRow("Ngôn ngữ hiển thị");
+        JPanel langRow = makeSettingRow("Ng\u00f4n ng\u1eef hi\u1ec3n th\u1ecb");
         JComboBox<String> langBox = new JComboBox<>(
-                new String[] { "Tiếng Việt", "English", "日本語", "한국어" });
+                new String[] { "Ti\u1ebfng Vi\u1ec7t", "English", "日本語", "한국어" });
         langBox.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 13));
         langBox.setPreferredSize(new Dimension(160, 36));
         langBox.putClientProperty(FlatClientProperties.STYLE, "arc: 10");
@@ -4384,24 +4470,24 @@ public class ClientMainChat extends JFrame {
 
         // Dark mode toggle
         JToggleButton darkToggle = makeToggleSwitch(false);
-        JPanel darkRow = makeSettingRow("🌙  Chế độ tối");
+        JPanel darkRow = makeSettingRow("\ud83c\udf19  Ch\u1ebf \u0111\u1ed9 t\u1ed1i");
         darkRow.add(darkToggle, BorderLayout.EAST);
         body.add(darkRow);
         body.add(Box.createVerticalStrut(8));
 
         // Notification toggle
         JToggleButton notifToggle = makeToggleSwitch(true);
-        JPanel notifRow = makeSettingRow("🔔  Thông báo trên màn hình");
+        JPanel notifRow = makeSettingRow("\ud83d\udd14  Th\u00f4ng b\u00e1o tr\u00ean m\u00e0n h\u00ecnh");
         notifRow.add(notifToggle, BorderLayout.EAST);
         body.add(notifRow);
         body.add(Box.createVerticalStrut(18));
 
         // 🛡️ SECTION 2: Mã hóa & Bảo mật
-        body.add(makeSectionHeader("🛡️", "Mã hóa & Bảo mật"));
+        body.add(makeSectionHeader("\ud83d\udee1\ufe0f", "M\u00e3 h\u00f3a & B\u1ea3o m\u1eadt"));
         body.add(Box.createVerticalStrut(12));
 
         // Encryption algorithm info
-        JPanel algoRow = makeSettingRow("Thuật toán Mã hóa Mặc định");
+        JPanel algoRow = makeSettingRow("Thu\u1eadt to\u00e1n M\u00e3 h\u00f3a M\u1eb7c \u0111\u1ecbnh");
         JLabel algoValue = new JLabel("AES-256-GCM");
         algoValue.setFont(new Font("Segoe UI", Font.BOLD, 12));
         algoValue.setForeground(new Color(16, 185, 129));
@@ -4410,7 +4496,7 @@ public class ClientMainChat extends JFrame {
         body.add(Box.createVerticalStrut(8));
 
         // Manage keys button
-        JButton manageKeysBtn = new JButton("🔑  Quản lý Khóa Mã hóa");
+        JButton manageKeysBtn = new JButton("\ud83d\udd11  Qu\u1ea3n l\u00fd Kh\u00f3a M\u00e3 h\u00f3a");
         manageKeysBtn.setFont(new Font("Segoe UI Emoji", Font.BOLD, 13));
         manageKeysBtn.setBackground(new Color(239, 246, 255));
         manageKeysBtn.setForeground(ACCENT_BLUE);
@@ -4423,7 +4509,7 @@ public class ClientMainChat extends JFrame {
         body.add(Box.createVerticalStrut(8));
 
         // Auto-generate key checkbox
-        JCheckBox autoKeyCheck = new JCheckBox("  Tự động tạo khóa mới cho nhóm");
+        JCheckBox autoKeyCheck = new JCheckBox("  T\u1ef1 \u0111\u1ed9ng t\u1ea1o kh\u00f3a m\u1edbi cho nh\u00f3m");
         autoKeyCheck.setFont(fontMain);
         autoKeyCheck.setOpaque(false);
         autoKeyCheck.setSelected(true);
@@ -4434,11 +4520,11 @@ public class ClientMainChat extends JFrame {
         body.add(Box.createVerticalStrut(18));
 
         // 👤 SECTION 3: Tài khoản & Khác
-        body.add(makeSectionHeader("👤", "Tài khoản & Khác"));
+        body.add(makeSectionHeader("\ud83d\udc64", "T\u00e0i kho\u1ea3n & Kh\u00e1c"));
         body.add(Box.createVerticalStrut(12));
 
         // Email (read-only)
-        JPanel emailRow = makeSettingRow("Email Tài khoản");
+        JPanel emailRow = makeSettingRow("Email T\u00e0i kho\u1ea3n");
         JLabel emailValue = new JLabel(currentUserEmail != null ? currentUserEmail : "—");
         emailValue.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         emailValue.setForeground(TEXT_SUB);
@@ -4447,7 +4533,7 @@ public class ClientMainChat extends JFrame {
         body.add(Box.createVerticalStrut(8));
 
         // Clear ciphertext log
-        JButton clearLogBtn = new JButton("🗑️  Xóa Nhật ký Ciphertext (Local)");
+        JButton clearLogBtn = new JButton("\ud83d\uddd1\ufe0f  X\u00f3a Nh\u1eadt k\u00fd Ciphertext (Local)");
         clearLogBtn.setFont(new Font("Segoe UI Emoji", Font.BOLD, 13));
         clearLogBtn.setBackground(new Color(255, 241, 242));
         clearLogBtn.setForeground(new Color(220, 38, 38));
@@ -4467,13 +4553,13 @@ public class ClientMainChat extends JFrame {
 
         // Incognito toggle
         JToggleButton incogToggle = makeToggleSwitch(false);
-        JPanel incogRow = makeSettingRow("🕵️  Chế độ ẩn danh (Mặc định)");
+        JPanel incogRow = makeSettingRow("\ud83d\udc41\ufe0f\u200d\ud83d\udde8\ufe0f  Ch\u1ebf \u0111\u1ed9 \u1ea9n danh (M\u1eb7c \u0111\u1ecbnh)");
         incogRow.add(incogToggle, BorderLayout.EAST);
         body.add(incogRow);
 
         // History toggle
         JToggleButton historyToggle = makeToggleSwitch(isHistoryEnabled);
-        JPanel historyRow = makeSettingRow("💾  Lưu lịch sử tin nhắn (Local)");
+        JPanel historyRow = makeSettingRow("\ud83d\udcc3  L\u01b0u l\u1ecbch s\u1eed tin nh\u1eafn (Local)");
         historyRow.add(historyToggle, BorderLayout.EAST);
         body.add(Box.createVerticalStrut(8));
         body.add(historyRow);
@@ -4501,7 +4587,7 @@ public class ClientMainChat extends JFrame {
             layeredPane.repaint();
         });
 
-        JButton saveBtn = new JButton("✓  Lưu Cài đặt");
+        JButton saveBtn = new JButton("\u2705  L\u01b0u C\u00e0i \u0111\u1eb7t");
         saveBtn.setFont(fontBold);
         saveBtn.setBackground(ACCENT_BLUE);
         saveBtn.setForeground(Color.WHITE);
@@ -4810,9 +4896,10 @@ public class ClientMainChat extends JFrame {
             String json = String.format("{\"time\":\"%s\",\"type\":\"%s\",\"content\":\"%s\",\"sent\":\"%s\"}\n", time,
                     type, b64Content, isSent ? "true" : "false");
             String email = core.SessionManager.getCurrentUserEmail();
-            String fileName = "chat_history_" + (email != null ? email.replaceAll("[^a-zA-Z0-9.-]", "_") : "local")
-                    + ".json";
-            java.nio.file.Files.write(java.nio.file.Paths.get(fileName),
+            String fileName = "chat_history_" + (email != null ? email.replaceAll("[^a-zA-Z0-9.-]", "_") : "local") + ".json";
+            java.nio.file.Path historyPath = java.nio.file.Paths.get(client.config.AppConfig.getStoragePath(), fileName);
+            
+            java.nio.file.Files.write(historyPath,
                     json.getBytes(java.nio.charset.StandardCharsets.UTF_8),
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Exception e) {
@@ -4822,9 +4909,8 @@ public class ClientMainChat extends JFrame {
 
     private void loadChatHistory() {
         String email = core.SessionManager.getCurrentUserEmail();
-        String fileName = "chat_history_" + (email != null ? email.replaceAll("[^a-zA-Z0-9.-]", "_") : "local")
-                + ".json";
-        java.io.File file = new java.io.File(fileName);
+        String fileName = "chat_history_" + (email != null ? email.replaceAll("[^a-zA-Z0-9.-]", "_") : "local") + ".json";
+        java.io.File file = new java.io.File(client.config.AppConfig.getStoragePath(), fileName);
         if (!file.exists())
             return;
 
@@ -4979,17 +5065,17 @@ public class ClientMainChat extends JFrame {
                     Integer replyId = msg.has("replyToMessageId") && !msg.get("replyToMessageId").isJsonNull() ? msg.get("replyToMessageId").getAsInt() : null;
 
                     if ("IMAGE".equalsIgnoreCase(contentType)) {
-                        addImageBubble(displayContent, null, isSent, null, false);
+                        addImageBubble(displayContent, null, isSent, null, (isSent ? "Me" : (currentContact != null ? currentContact.name : "Unknown")), false, msgId > 0 ? msgId : null);
                     } else if ("VIDEO".equalsIgnoreCase(contentType)) {
                         addVideoBubble(new java.io.File(displayContent).getName(), isSent,
-                                new java.io.File(displayContent), false);
+                                new java.io.File(displayContent), (isSent ? "Me" : (currentContact != null ? currentContact.name : "Unknown")), false, msgId > 0 ? msgId : null);
                     } else if ("FILE".equalsIgnoreCase(contentType) || "DOCUMENT".equalsIgnoreCase(contentType)) {
                         addDocumentBubble(new java.io.File(displayContent).getName(), isSent,
-                                new java.io.File(displayContent), null, false);
+                                new java.io.File(displayContent), null, (isSent ? "Me" : (currentContact != null ? currentContact.name : "Unknown")), false, msgId > 0 ? msgId : null);
                     } else if ("AUDIO".equalsIgnoreCase(contentType)) {
-                        addAudioBubble("00:00", isSent, new java.io.File(displayContent), false);
+                        addAudioBubble("00:00", isSent, new java.io.File(displayContent), (isSent ? "Me" : (currentContact != null ? currentContact.name : "Unknown")), false, msgId > 0 ? msgId : null);
                     } else if ("DRIVE_LINK".equalsIgnoreCase(contentType)) {
-                        addDriveBubble(displayContent, isSent);
+                        addDriveBubble(displayContent, isSent, msgId > 0 ? msgId : null);
                     } else {
                         addBubble(displayContent, isSent, (isSent ? "Me" : (currentContact != null ? currentContact.name : "Unknown")), false, msgId, replyId);
                     }
@@ -5446,8 +5532,8 @@ public class ClientMainChat extends JFrame {
         pasteBlock.setOpaque(true);
         pasteBlock.setBackground(Color.decode("#EFF6FF")); // blue-50
         pasteBlock.putClientProperty(FlatClientProperties.STYLE, "arc: 12");
-        JLabel pasteTxt = new JLabel("📋 Dán nhanh từ Clipboard (ảnh/Văn bản)");
-        pasteTxt.setFont(new Font("Segoe UI Emoji", Font.BOLD, 12));
+        JLabel pasteTxt = new JLabel("\ud83d\udccb D\u00e1n nhanh t\u1eeb Clipboard (\u1ea2nh/V\u0103n b\u1ea3n)");
+        pasteTxt.setFont(new Font("Segoe UI", Font.BOLD, 12));
         pasteTxt.setForeground(Color.decode("#1D4ED8")); // blue-700
         pasteBlock.add(pasteTxt);
         pasteBlock.setCursor(new Cursor(Cursor.HAND_CURSOR));
@@ -5484,8 +5570,8 @@ public class ClientMainChat extends JFrame {
         footerRow.setOpaque(false);
 
         JLabel hintLabel = new JLabel(
-                "💡 Mẹo: Có thể tag người dùng bằng @tên");
-        hintLabel.setFont(new Font("Segoe UI Emoji", Font.ITALIC, 12));
+                "\ud83d\udca1 M\u1eb9o: C\u00f3 th\u1ec3 tag ng\u01b0\u1eddi d\u00f9ng b\u1eb1ng @t\u00ean");
+        hintLabel.setFont(new Font("Segoe UI", Font.ITALIC, 12));
         hintLabel.setForeground(Color.decode("#94A3B8"));
         footerRow.add(hintLabel, BorderLayout.WEST);
 
@@ -5708,7 +5794,7 @@ public class ClientMainChat extends JFrame {
             emptyPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
 
             JLabel emptyLabel = new JLabel(
-                    "<html><center><h2 style='color:#1E293B; margin-bottom: 5px;'>B\u1ea1n ch\u01b0a c\u00f3 b\u00e0i vi\u1ebft n\u00e0o \u0111\u00e3 l\u01b0u</h2>"
+                    "<html><center><h2 style='color:#1E293B; margin-bottom: 5px;'>\ud83d\udd16 B\u1ea1n ch\u01b0a c\u00f3 b\u00e0i vi\u1ebft n\u00e0o \u0111\u00e3 l\u01b0u</h2>"
                             +
                             "<p style='color:#64748B;'>H\u00e3y b\u1eaft \u0111\u1ea7u b\u1eb1ng c\u00e1ch t\u1ea1o b\u00e0i vi\u1ebft \u0111\u1ea7u ti\u00ean c\u1ee7a b\u1ea1n!</p></center></html>");
             emptyLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -6802,6 +6888,126 @@ public class ClientMainChat extends JFrame {
         mainCardLayout.show(mainCardPanel, viewName);
     }
 
+    private JPanel createDriveManagementPanel() {
+        JPanel panel = new JPanel(new BorderLayout(20, 20));
+        panel.setBackground(BG_LIGHT);
+        panel.setBorder(new EmptyBorder(30, 40, 30, 40));
+
+        // Header
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        JLabel title = new JLabel("📁 Google Drive Management");
+        title.setFont(new Font("Segoe UI", Font.BOLD, 28));
+        title.setForeground(TEXT_MAIN);
+        header.add(title, BorderLayout.WEST);
+        panel.add(header, BorderLayout.NORTH);
+
+        // Content Area (CardLayout for Linked/Not Linked)
+        CardLayout driveCardLayout = new CardLayout();
+        JPanel driveContent = new JPanel(driveCardLayout);
+        driveContent.setOpaque(false);
+
+        // 1. Not Linked State
+        JPanel unlinkedPanel = new JPanel(new GridBagLayout());
+        unlinkedPanel.setBackground(PANEL_WHITE);
+        unlinkedPanel.putClientProperty(FlatClientProperties.STYLE, "arc: 20");
+        
+        JPanel center = new JPanel();
+        center.setLayout(new BoxLayout(center, BoxLayout.Y_AXIS));
+        center.setOpaque(false);
+        
+        JLabel icon = new JLabel("☁️");
+        icon.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 72));
+        icon.setAlignmentX(Component.CENTER_ALIGNMENT);
+        
+        JLabel subTitle = new JLabel("Chưa liên kết tài khoản Google");
+        subTitle.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        subTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+        
+        JButton linkBtn = new JButton("Liên kết ngay");
+        linkBtn.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        linkBtn.setBackground(ACCENT_BLUE);
+        linkBtn.setForeground(Color.WHITE);
+        linkBtn.setPreferredSize(new Dimension(200, 45));
+        linkBtn.setMaximumSize(new Dimension(200, 45));
+        linkBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        linkBtn.addActionListener(e -> {
+            new Thread(() -> {
+                try {
+                    backend.util.GoogleDriveService.listRecentFiles(); // Trigger OAuth
+                    SwingUtilities.invokeLater(() -> switchView("DRIVE")); // Refresh
+                } catch (Exception ex) {
+                    showToast("Lỗi liên kết: " + ex.getMessage());
+                }
+            }).start();
+        });
+
+        center.add(icon);
+        center.add(Box.createVerticalStrut(20));
+        center.add(subTitle);
+        center.add(Box.createVerticalStrut(30));
+        center.add(linkBtn);
+        unlinkedPanel.add(center);
+
+        // 2. Linked State
+        JPanel linkedPanel = new JPanel(new BorderLayout(15, 15));
+        linkedPanel.setBackground(PANEL_WHITE);
+        linkedPanel.putClientProperty(FlatClientProperties.STYLE, "arc: 20");
+        linkedPanel.setBorder(new EmptyBorder(25, 25, 25, 25));
+
+        JPanel linkedHeader = new JPanel(new BorderLayout());
+        linkedHeader.setOpaque(false);
+        JLabel statusLbl = new JLabel("✅ Đã kết nối với Google Drive");
+        statusLbl.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        statusLbl.setForeground(STATUS_ONLINE);
+        linkedHeader.add(statusLbl, BorderLayout.WEST);
+
+        JButton unlinkBtn = new JButton("Hủy liên kết");
+        unlinkBtn.setForeground(Color.RED);
+        unlinkBtn.addActionListener(e -> {
+            backend.util.GoogleDriveService.unlinkAccount();
+            switchView("DRIVE"); // Refresh
+        });
+        linkedHeader.add(unlinkBtn, BorderLayout.EAST);
+        linkedPanel.add(linkedHeader, BorderLayout.NORTH);
+
+        DefaultListModel<com.google.api.services.drive.model.File> fileModel = new DefaultListModel<>();
+        JList<com.google.api.services.drive.model.File> fileList = new JList<>(fileModel);
+        fileList.setCellRenderer((l, value, index, isSelected, cellHasFocus) -> {
+            JPanel p = new JPanel(new BorderLayout(10, 0));
+            p.setBorder(new EmptyBorder(10, 15, 10, 15));
+            p.setBackground(isSelected ? Color.decode("#EFF6FF") : Color.WHITE);
+            JLabel name = new JLabel(value.getName());
+            name.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+            p.add(new JLabel("📄"), BorderLayout.WEST);
+            p.add(name, BorderLayout.CENTER);
+            return p;
+        });
+        linkedPanel.add(new JScrollPane(fileList), BorderLayout.CENTER);
+
+        driveContent.add(unlinkedPanel, "UNLINKED");
+        driveContent.add(linkedPanel, "LINKED");
+        panel.add(driveContent, BorderLayout.CENTER);
+
+        // Initial state check
+        if (backend.util.GoogleDriveService.isAuthorized()) {
+            driveCardLayout.show(driveContent, "LINKED");
+            new Thread(() -> {
+                try {
+                    java.util.List<com.google.api.services.drive.model.File> files = backend.util.GoogleDriveService.listRecentFiles();
+                    SwingUtilities.invokeLater(() -> {
+                        fileModel.clear();
+                        for (com.google.api.services.drive.model.File f : files) fileModel.addElement(f);
+                    });
+                } catch (Exception ex) {}
+            }).start();
+        } else {
+            driveCardLayout.show(driveContent, "UNLINKED");
+        }
+
+        return panel;
+    }
+
     private JPanel makeModernToggleRow(String text, boolean active) {
         JPanel row = new JPanel(new BorderLayout());
         row.setOpaque(false);
@@ -7036,6 +7242,10 @@ public class ClientMainChat extends JFrame {
     }
 
     private void addDriveBubble(String link, boolean sent) {
+        addDriveBubble(link, sent, null);
+    }
+
+    private void addDriveBubble(String link, boolean sent, Integer messageId) {
         JPanel b = new JPanel(new BorderLayout(5, 5));
         b.setBackground(sent ? MSG_SENT_BG : MSG_RECEIVED_BG);
         b.setBorder(new EmptyBorder(10, 12, 10, 12));
@@ -7061,9 +7271,28 @@ public class ClientMainChat extends JFrame {
         b.add(icon, BorderLayout.WEST);
         b.add(text, BorderLayout.CENTER);
         
+        JPanel msgWrapper = new JPanel();
+        msgWrapper.setLayout(new BoxLayout(msgWrapper, BoxLayout.Y_AXIS));
+        msgWrapper.setOpaque(false);
+        
+        JPanel rowPanel = attachActionMenu(b, link, sent, messageId);
+        msgWrapper.add(rowPanel, 0);
+
+        if (sent) {
+            JLabel statusLbl = new JLabel("Đã gửi");
+            statusLbl.setFont(new Font("Segoe UI", Font.ITALIC, 10));
+            statusLbl.setForeground(Color.GRAY);
+            JPanel statusP = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 2));
+            statusP.setOpaque(false);
+            statusP.add(statusLbl);
+            msgWrapper.add(statusP);
+            lastSentStatusLabel = statusLbl;
+        }
+
         JPanel wrapper = new JPanel(new FlowLayout(sent ? FlowLayout.RIGHT : FlowLayout.LEFT));
         wrapper.setOpaque(false);
-        wrapper.add(b);
+        wrapper.putClientProperty("msgContent", link);
+        wrapper.add(msgWrapper);
         
         chatBody.add(wrapper);
         chatBody.add(Box.createVerticalStrut(10));
@@ -7081,7 +7310,7 @@ public class ClientMainChat extends JFrame {
         StringBuilder sb = new StringBuilder();
         int count = 0;
         Component[] components = chatBody.getComponents();
-        for (int i = components.length - 1; i >= 0 && count < 30; i--) {
+        for (int i = components.length - 1; i >= 0 && count < 50; i--) {
             if (components[i] instanceof JPanel) {
                 JPanel wrapper = (JPanel) components[i];
                 if (wrapper.getComponentCount() > 0 && wrapper.getComponent(0) instanceof JPanel) {
@@ -7111,7 +7340,7 @@ public class ClientMainChat extends JFrame {
         
         new Thread(() -> {
             String prompt = "Hãy tóm tắt ngắn gọn cuộc hội thoại sau dưới dạng gạch đầu dòng (tiếng Việt):\n" + sb.toString();
-            String summary = LLMClientService.getGeminiResponse(prompt);
+            String summary = LLMClientService.getAIResponse(prompt);
             
             SwingUtilities.invokeLater(() -> {
                 loading.dispose();
@@ -7147,7 +7376,7 @@ public class ClientMainChat extends JFrame {
         showToast("✨ AI đang xử lý văn bản...");
         
         new Thread(() -> {
-            String result = LLMClientService.getGeminiResponse(systemPrompt + textToProcess);
+            String result = LLMClientService.getAIResponse(systemPrompt + textToProcess);
             SwingUtilities.invokeLater(() -> {
                 if (inputField.getSelectedText() != null) {
                     inputField.replaceSelection(result);

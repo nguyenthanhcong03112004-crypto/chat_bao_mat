@@ -1,0 +1,10 @@
+*.class
+*.log
+top_files.json
+top_files.txt
+java_files.txt
+keystore_*.json
+tokens/
+credentials.json
+ollama_data/
+client_secret_*.json

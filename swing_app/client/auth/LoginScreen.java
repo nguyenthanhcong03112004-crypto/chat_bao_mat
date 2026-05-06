@@ -189,23 +189,27 @@ public interface LoginCallback {
         googleBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 12; borderColor: #E5E7EB; border: 1,1,1,1");
         
         googleBtn.addActionListener(e -> {
+            backend.util.Logger.info("LoginScreen: Ng\u01b0\u1eddi d\u00f9ng b\u1ea5m n\u00fat \u0110\u0103ng nh\u1eadp Google.");
             new Thread(() -> {
                 try {
                     com.google.api.services.oauth2.model.Userinfo userInfo = backend.util.GoogleOAuthService.authenticate();
                     if (userInfo != null) {
+                        backend.util.Logger.info("LoginScreen: Nh\u1eadn \u0111\u01b0\u1ee3c userInfo t\u1eeb Google. Email: " + userInfo.getEmail());
                         SwingUtilities.invokeLater(() -> {
-                            // Gọi callback đặc biệt cho Google Login (Cần update SessionManager hoặc AuthController)
                             boolean success = core.MainApplication.handleGoogleLogin(
                                 userInfo.getId(), userInfo.getEmail(), userInfo.getName(), userInfo.getPicture());
                             if (!success) {
-                                JOptionPane.showMessageDialog(this, "Đăng nhập Google thất bại!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+                                backend.util.Logger.error("LoginScreen: core.MainApplication.handleGoogleLogin tr\u1ea3 v\u1ec1 false.", null);
+                                JOptionPane.showMessageDialog(this, "\u0110\u0103ng nh\u1eadp Google th\u1ea5t b\u1ea1i!", "L\u1ed7i", JOptionPane.ERROR_MESSAGE);
                             }
                         });
+                    } else {
+                        backend.util.Logger.error("LoginScreen: GoogleOAuthService.authenticate tr\u1ea3 v\u1ec1 null.", null);
                     }
-                } catch (Exception ex) {
-                    ex.printStackTrace();
+                } catch (Throwable ex) {
+                    backend.util.Logger.error("LoginScreen: L\u1ed6I NGHI\u1ec0M TR\u1eccNG trong lu\u1ed3ng OAuth", (ex instanceof Exception ? (Exception)ex : new Exception(ex.toString())));
                     SwingUtilities.invokeLater(() -> 
-                        JOptionPane.showMessageDialog(this, "Lỗi OAuth: " + ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE));
+                        JOptionPane.showMessageDialog(this, "L\u1ed7i OAuth: " + ex.getMessage(), "L\u1ed7i", JOptionPane.ERROR_MESSAGE));
                 }
             }).start();
         });

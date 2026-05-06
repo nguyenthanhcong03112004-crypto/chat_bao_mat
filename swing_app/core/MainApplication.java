@@ -162,13 +162,20 @@ public class MainApplication {
         return false;
     }
     public static boolean handleGoogleLogin(String googleId, String email, String name, String avatar) {
+        backend.util.Logger.info("MainApp: handleGoogleLogin \u0111\u01b0\u1ee3c g\u1ecdi v\u1edbi Email: " + email);
         User user = authController.loginWithGoogle(googleId, email, name, avatar);
+        
         if (user != null) {
-            if (loginScreen != null) loginScreen.dispose();
+            backend.util.Logger.info("MainApp: \u0110\u0103ng nh\u1eadp v\u1edbi Database th\u00e0nh c\u00f4ng. User ID: " + user.getId());
+            if (loginScreen != null) {
+                backend.util.Logger.info("MainApp: \u0110ang \u0111\u00f3ng m\u00e0n h\u00ecnh \u0111\u0103ng nh\u1eadp...");
+                loginScreen.dispose();
+            }
             if (registerView != null) registerView.dispose();
             
             // Generate keys if first time Google login
             if (user.getPublicKey() == null || user.getPublicKey().isEmpty()) {
+                backend.util.Logger.info("MainApp: Ng\u01b0\u1eddi d\u00f9ng m\u1edbi (Google), \u0111ang kh\u1edfi t\u1ea1o C\u1eb7p kh\u00f3a b\u1ea3o m\u1eadt E2EE...");
                 try {
                     java.security.KeyPair kp = backend.util.SecurityUtils.generateKeyPair();
                     String pubKey = backend.util.SecurityUtils.encodeKey(kp.getPublic());
@@ -177,20 +184,29 @@ public class MainApplication {
                     user.setEncryptedPrivateKey(encPrivKey);
                     authController.updateProfile(user);
                     backend.util.SecurityUtils.saveKeysToFile(email, pubKey, encPrivKey);
+                    backend.util.Logger.info("MainApp: \u0110\u00e3 kh\u1edfi t\u1ea1o v\u00e0 l\u01b0u kh\u00f3a th\u00e0nh c\u00f4ng.");
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    backend.util.Logger.error("MainApp: L\u1ed7i kh\ud83d\udd12i t\u1ea1o kh\u00f3a Google", e);
                 }
             }
             
             try {
+                backend.util.Logger.info("MainApp: \u0110ang gi\u1ea3i m\u00e3 kh\u00f3a b\u00ed m\u1eadt \u0111\u1ec3 thi\u1ebft l\u1eadp Phi\u00ean l\u00e0m vi\u1ec7c (Session)...");
                 java.security.PrivateKey privKey = backend.util.SecurityUtils.loadAndDecryptPrivateKey(email, googleId);
                 SessionManager.setSession(user.getId(), email, user.getUsername(), privKey);
-                new client.workspace.ClientMainChat().setVisible(true);
+                backend.util.Logger.info("MainApp: Session \u0111\u00e3 \u0111\u01b0\u1ee3c thi\u1ebft l\u1eadp. \u0110ang m\u1edf Giao di\u1ec7n Ch\u00ednh (ClientMainChat)...");
+                
+                SwingUtilities.invokeLater(() -> {
+                    new client.workspace.ClientMainChat().setVisible(true);
+                    backend.util.Logger.info("MainApp: Giao di\u1ec7n ClientMainChat \u0111\u00e3 \u0111\u01b0\u1ee3c setVisible(true).");
+                });
                 return true;
             } catch (Exception e) {
-                e.printStackTrace();
-                JOptionPane.showMessageDialog(null, "Lỗi đăng nhập Google (Bảo mật): " + e.getMessage());
+                backend.util.Logger.error("MainApp: L\u1ed7i gi\u1ea3i m\u00e3 kh\u00f3a sau khi Google Login", e);
+                JOptionPane.showMessageDialog(null, "L\u1ed7i \u0111\u0103ng nh\u1eadp Google (B\u1ea3o m\u1eadt): " + e.getMessage());
             }
+        } else {
+            backend.util.Logger.error("MainApp: authController.loginWithGoogle tr\u1ea3 v\u1ec1 null cho Email: " + email, null);
         }
         return false;
     }

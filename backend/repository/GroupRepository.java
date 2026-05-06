@@ -31,7 +31,7 @@ public class GroupRepository {
         }
     }
 
-    public void addMember(int groupId, int userId) throws SQLException {
+    public boolean addMember(int groupId, int userId) throws SQLException {
         String sql = "INSERT IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)";
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -41,6 +41,7 @@ public class GroupRepository {
             if (rows > 0) {
                 backend.util.Logger.debug("Member added to group: User " + userId + " -> Group " + groupId);
             }
+            return rows > 0;
         } catch (SQLException e) {
             backend.util.Logger.error("Error adding member " + userId + " to group " + groupId, e);
             throw e;

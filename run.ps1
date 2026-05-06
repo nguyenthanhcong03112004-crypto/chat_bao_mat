@@ -1,13 +1,17 @@
 # run.ps1
-# Script to compile and run SecureMultiChat
+# Script to compile and run SecureMultiChat (Fixed for paths with spaces)
 
 Write-Host "--- Cleaning old processes ---" -ForegroundColor Yellow
 taskkill /F /IM java.exe 2>$null
 
-$CP = ".;swing_app;flatlaf.jar;flatlaf-extras.jar;gson-2.10.1.jar;mysql-connector-j-8.0.33.jar;jfreechart.jar"
+# Ensure Classpath is quoted
+$CP = ".;swing_app;lib/*"
 
 Write-Host "--- Compiling source code ---" -ForegroundColor Cyan
-$SOURCES = (Get-ChildItem -Recurse -Filter *.java).FullName
+# Get all .java files and ensure they are passed as a quoted list
+$SOURCES = Get-ChildItem -Recurse -Filter *.java | ForEach-Object { "$($_.FullName)" }
+
+# Use -- to indicate end of options and start of files
 javac -encoding utf8 -cp $CP $SOURCES
 
 if ($LASTEXITCODE -ne 0) {

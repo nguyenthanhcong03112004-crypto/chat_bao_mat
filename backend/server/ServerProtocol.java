@@ -18,6 +18,8 @@ public class ServerProtocol {
     private static final GroupRepository groupRepo = new GroupRepository();
     private static final AuthController authController = new AuthController();
     private static final backend.controller.NotificationController notifController = new backend.controller.NotificationController();
+    private static final backend.controller.FriendController friendController = new backend.controller.FriendController();
+    private static final backend.controller.GroupController groupController = new backend.controller.GroupController();
 
     public static void process(String rawMsg, ClientHandler sender) {
         System.out.println("DEBUG SERVER: Nhận rawMsg [" + rawMsg + "]");
@@ -77,6 +79,18 @@ public class ServerProtocol {
                 case "SEND_SYSTEM_NOTIFICATION":
                     handleSendSystemNotification(json, sender);
                     break;
+                case "ADD_FRIEND_BY_ID":
+                    handleAddFriendById(json, sender);
+                    break;
+                case "JOIN_GROUP":
+                    handleJoinGroup(json, sender);
+                    break;
+                case "UNSEND_MESSAGE":
+                    handleUnsendMessage(json, sender);
+                    break;
+                case "PIN_MESSAGE":
+                    handlePinMessage(json, sender);
+                    break;
                 default:
                     sender.sendRaw("{\"type\":\"ERROR\", \"message\":\"Unknown message type\"}");
             }
@@ -119,7 +133,7 @@ public class ServerProtocol {
                 messages = msgRepo.findByConversation(sender.getUserId(), targetId);
             } else if (json.has("groupId")) {
                 int groupId = json.get("groupId").getAsInt();
-                messages = msgRepo.findByGroup(groupId);
+                messages = msgRepo.findByGroup(sender.getUserId(), groupId);
             } else {
                 sender.sendRaw("{\"type\":\"ERROR\", \"message\":\"Missing targetUserId or groupId\"}");
                 return;
@@ -141,17 +155,44 @@ public class ServerProtocol {
             // Logic cho AI Assistant (SecureBot ID: 0)
             if (msg.getReceiverId() != null && msg.getReceiverId() == 0) {
                 backend.util.Logger.info("ServerProtocol: Tin nhắn gửi đến SecureBot từ User " + msg.getSenderId());
+                
+                // 1. Lưu tin nhắn của người dùng vào DB trước
+                msgRepo.save(msg);
+
                 new Thread(() -> {
-                    String aiResponse = backend.util.AIChatService.getGeminiResponse(msg.getContent());
-                    
-                    JsonObject response = new JsonObject();
-                    response.addProperty("type", "CHAT_RECEIVE");
-                    response.addProperty("senderId", 0);
-                    response.addProperty("content", aiResponse);
-                    response.addProperty("contentType", "text");
-                    response.addProperty("sentAt", new java.sql.Timestamp(System.currentTimeMillis()).toString());
-                    
-                    sender.sendRaw(response.toString());
+                    try {
+                        // 2. Lấy phản hồi từ AI
+                        String content = msg.getContent();
+                        if (content.startsWith("RSA_ENC[")) {
+                            content = content.substring(8, content.length() - 1);
+                            try {
+                                content = new String(java.util.Base64.getDecoder().decode(content), java.nio.charset.StandardCharsets.UTF_8);
+                            } catch (Exception e) {}
+                        } else if (content.startsWith("GROUP_ENC[")) {
+                            content = content.substring(10, content.length() - 1);
+                            try {
+                                content = new String(java.util.Base64.getDecoder().decode(content), java.nio.charset.StandardCharsets.UTF_8);
+                            } catch (Exception e) {}
+                        }
+
+                        String aiResponse = backend.util.AIChatService.getAIResponse(content);
+                        
+                        // 3. Tạo đối tượng tin nhắn của AI và lưu vào DB
+                        Message aiMsg = new Message();
+                        aiMsg.setSenderId(0); // ID của AI là 0
+                        aiMsg.setReceiverId(msg.getSenderId());
+                        aiMsg.setContent(aiResponse);
+                        aiMsg.setContentType("text");
+                        
+                        msgRepo.save(aiMsg);
+
+                        // 4. Gửi phản hồi về cho người dùng qua Socket
+                        sender.sendRaw(createResponse("CHAT_RECEIVE", aiMsg));
+                        
+                    } catch (Exception e) {
+                        backend.util.Logger.error("Lỗi xử lý AI", e);
+                        sender.sendRaw("{\"type\":\"ERROR\", \"message\":\"AI Error: " + e.getMessage() + "\"}");
+                    }
                 }).start();
                 return; 
             }
@@ -380,6 +421,99 @@ public class ServerProtocol {
             }
         } catch (Exception e) {
             backend.util.Logger.error("Error in handleTyping", e);
+        }
+    }
+
+    private static void handleAddFriendById(JsonObject json, ClientHandler sender) {
+        try {
+            int friendId = json.get("friendId").getAsInt();
+            boolean success = friendController.sendFriendRequest(sender.getUserId(), friendId);
+            JsonObject response = new JsonObject();
+            response.addProperty("type", "ADD_FRIEND_RESPONSE");
+            response.addProperty("success", success);
+            response.addProperty("message", success ? "Đã gửi lời mời kết bạn!" : "Lỗi: Không thể gửi lời mời.");
+            sender.sendRaw(gson.toJson(response));
+        } catch (Exception e) {
+            backend.util.Logger.error("Error in handleAddFriendById", e);
+        }
+    }
+
+    private static void handleJoinGroup(JsonObject json, ClientHandler sender) {
+        try {
+            int groupId = json.get("groupId").getAsInt();
+            boolean success = groupController.joinGroup(groupId, sender.getUserId());
+            JsonObject response = new JsonObject();
+            response.addProperty("type", "JOIN_GROUP_RESPONSE");
+            response.addProperty("success", success);
+            response.addProperty("message", success ? "Đã gia nhập nhóm!" : "Lỗi: Không thể gia nhập nhóm.");
+            sender.sendRaw(gson.toJson(response));
+        } catch (Exception e) {
+            backend.util.Logger.error("Error in handleJoinGroup", e);
+        }
+    }
+
+    private static void handleUnsendMessage(JsonObject json, ClientHandler sender) {
+        try {
+            int messageId = json.get("messageId").getAsInt();
+            if (msgRepo.unsendMessage(messageId)) {
+                // Broadcast to relevant users
+                JsonObject response = new JsonObject();
+                response.addProperty("type", "MESSAGE_UNSENT");
+                response.addProperty("messageId", messageId);
+                
+                String resStr = gson.toJson(response);
+                sender.sendRaw(resStr); // Send back to sender
+                
+                if (json.has("receiverId")) {
+                    int receiverId = json.get("receiverId").getAsInt();
+                    ClientHandler receiver = ChatServer.getClient(receiverId);
+                    if (receiver != null) receiver.sendRaw(resStr);
+                } else if (json.has("groupId")) {
+                    int groupId = json.get("groupId").getAsInt();
+                    List<Integer> memberIds = groupRepo.getGroupMembers(groupId);
+                    for (int mid : memberIds) {
+                        if (mid != sender.getUserId()) {
+                            ClientHandler receiver = ChatServer.getClient(mid);
+                            if (receiver != null) receiver.sendRaw(resStr);
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            backend.util.Logger.error("Error in handleUnsendMessage", e);
+        }
+    }
+
+    private static void handlePinMessage(JsonObject json, ClientHandler sender) {
+        try {
+            int messageId = json.get("messageId").getAsInt();
+            boolean isPinned = json.get("isPinned").getAsBoolean();
+            if (msgRepo.pinMessage(messageId, isPinned)) {
+                JsonObject response = new JsonObject();
+                response.addProperty("type", "MESSAGE_PINNED");
+                response.addProperty("messageId", messageId);
+                response.addProperty("isPinned", isPinned);
+                
+                String resStr = gson.toJson(response);
+                sender.sendRaw(resStr); // Send back to sender
+                
+                if (json.has("receiverId")) {
+                    int receiverId = json.get("receiverId").getAsInt();
+                    ClientHandler receiver = ChatServer.getClient(receiverId);
+                    if (receiver != null) receiver.sendRaw(resStr);
+                } else if (json.has("groupId")) {
+                    int groupId = json.get("groupId").getAsInt();
+                    List<Integer> memberIds = groupRepo.getGroupMembers(groupId);
+                    for (int mid : memberIds) {
+                        if (mid != sender.getUserId()) {
+                            ClientHandler receiver = ChatServer.getClient(mid);
+                            if (receiver != null) receiver.sendRaw(resStr);
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            backend.util.Logger.error("Error in handlePinMessage", e);
         }
     }
 }

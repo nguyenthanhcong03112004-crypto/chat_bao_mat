@@ -147,7 +147,7 @@ public class UserProfileDialog extends JDialog {
                     g2.fillRoundRect(getWidth() - 160, 20, 140, 32, 12, 12);
                     g2.setColor(Color.WHITE);
                     g2.setFont(new Font("Segoe UI Emoji", Font.BOLD, 12));
-                    g2.drawString("📷 Thay đổi ảnh bìa", getWidth() - 150, 41);
+                    g2.drawString("\ud83d\udcf7 Thay \u0111\u1ed5i \u1ea3nh b\u00eca", getWidth() - 150, 41);
                 }
                 
                 g2.dispose();
@@ -293,7 +293,7 @@ public class UserProfileDialog extends JDialog {
         detailsPanel.setMaximumSize(new Dimension(500, 70));
 
         detailsPanel.add(createInfoBlock("📅 Ngày sinh", targetUser.getBirthDate()));
-        detailsPanel.add(createInfoBlock("📞 Số điện thoại", targetUser.getPhoneNumber()));
+        detailsPanel.add(createInfoBlock("\ud83d\udcde S\u1ed1 \u0111i\u1ec7n tho\u1ea1i", targetUser.getPhoneNumber()));
         
         p.add(detailsPanel);
         p.add(Box.createVerticalStrut(20));
@@ -320,6 +320,22 @@ public class UserProfileDialog extends JDialog {
         bioBox.add(bio);
         
         p.add(bioBox);
+
+        if (currentUserId == targetUser.getId()) {
+            p.add(Box.createVerticalStrut(20));
+            JPanel driveStatus = new JPanel(new BorderLayout());
+            driveStatus.setBackground(Color.decode("#F8FAFC"));
+            driveStatus.setBorder(new EmptyBorder(10, 15, 10, 15));
+            driveStatus.putClientProperty(FlatClientProperties.STYLE, "arc: 12");
+            
+            boolean linked = backend.util.GoogleDriveService.isAuthorized();
+            JLabel driveLbl = new JLabel("☁️ Google Drive: " + (linked ? "Đã liên kết" : "Chưa liên kết"));
+            driveLbl.setFont(new Font("Segoe UI", Font.BOLD, 13));
+            driveLbl.setForeground(linked ? Color.decode("#10B981") : Color.decode("#64748B"));
+            driveStatus.add(driveLbl, BorderLayout.WEST);
+            
+            p.add(driveStatus);
+        }
 
         return p;
     }

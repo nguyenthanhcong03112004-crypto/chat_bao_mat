@@ -24,18 +24,20 @@ import java.util.List;
 public class GoogleDriveService {
     private static final String APPLICATION_NAME = "SecureMultiChat";
     private static final JsonFactory JSON_FACTORY = GsonFactory.getDefaultInstance();
-    private static final String TOKENS_DIRECTORY_PATH = "tokens/drive";
+    private static String getTokensDirectoryPath() {
+        return client.config.AppConfig.getStoragePath() + java.io.File.separator + "tokens" + java.io.File.separator + "drive";
+    }
     private static final List<String> SCOPES = Collections.singletonList(DriveScopes.DRIVE_FILE);
-    private static final String CREDENTIALS_FILE_PATH = "/credentials.json";
+    private static final String CREDENTIALS_FILE_PATH = "client_secret_453949755251-ho5tce30j64ebn3fcamvni2jl5uu30pb.apps.googleusercontent.com.json";
 
     private static Drive getDriveService() throws Exception {
         final HttpTransport HTTP_TRANSPORT = GoogleNetHttpTransport.newTrustedTransport();
-        InputStream in = GoogleDriveService.class.getResourceAsStream(CREDENTIALS_FILE_PATH);
+        InputStream in = new java.io.FileInputStream(CREDENTIALS_FILE_PATH);
         GoogleClientSecrets clientSecrets = GoogleClientSecrets.load(JSON_FACTORY, new InputStreamReader(in));
 
         GoogleAuthorizationCodeFlow flow = new GoogleAuthorizationCodeFlow.Builder(
                 HTTP_TRANSPORT, JSON_FACTORY, clientSecrets, SCOPES)
-                .setDataStoreFactory(new FileDataStoreFactory(new java.io.File(TOKENS_DIRECTORY_PATH)))
+                .setDataStoreFactory(new FileDataStoreFactory(new java.io.File(getTokensDirectoryPath())))
                 .setAccessType("offline")
                 .build();
 
@@ -75,5 +77,28 @@ public class GoogleDriveService {
         List<File> files = result.getFiles();
         backend.util.Logger.info("GoogleDrive: Đã lấy " + (files != null ? files.size() : 0) + " tệp.");
         return files;
+    }
+
+    public static boolean isAuthorized() {
+        try {
+            java.io.File tokenDir = new java.io.File(getTokensDirectoryPath());
+            if (!tokenDir.exists()) return false;
+            String[] files = tokenDir.list();
+            return files != null && files.length > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static void unlinkAccount() {
+        try {
+            java.io.File tokenDir = new java.io.File(getTokensDirectoryPath());
+            if (tokenDir.exists()) {
+                for (java.io.File f : tokenDir.listFiles()) f.delete();
+            }
+            backend.util.Logger.info("GoogleDrive: Đã hủy liên kết tài khoản (Xóa Tokens).");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 }

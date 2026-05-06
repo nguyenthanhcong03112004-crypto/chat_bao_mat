@@ -1,0 +1,10 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama-server
+    ports:
+      - "11434:11434"
+    volumes:
+      - ./ollama_data:/root/.ollama
+    # Remove GPU part for now to ensure compatibility, user can add it later if they have NVIDIA
+    restart: unless-stopped

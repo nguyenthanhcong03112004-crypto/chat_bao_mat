@@ -1,7 +1,6 @@
 package backend.util;
 
 import com.google.gson.Gson;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -10,11 +9,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
 
 public class AIChatService {
-    private static final String API_KEY = "YOUR_GEMINI_API_KEY"; // Thay bằng API Key thực tế
-    private static final String API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" + API_KEY;
+    private static final String API_URL = "http://localhost:11434/api/generate";
+    private static final String MODEL_NAME = "qwen2.5:1.5b";
 
-    public static String getGeminiResponse(String userPrompt) {
-        backend.util.Logger.info("GeminiServer: Đang gửi yêu cầu đến Gemini API...");
+    public static String getAIResponse(String userPrompt) {
+        backend.util.Logger.info("OllamaServer: Đang gửi yêu cầu đến Ollama API (" + MODEL_NAME + ")...");
         try {
             URL url = new URL(API_URL);
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
@@ -22,21 +21,11 @@ public class AIChatService {
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setDoOutput(true);
 
-            // Tạo JSON request cho Gemini
-            JsonObject content = new JsonObject();
-            JsonArray parts = new JsonArray();
-            JsonObject textPart = new JsonObject();
-            textPart.addProperty("text", userPrompt);
-            parts.add(textPart);
-            content.add("parts", parts);
-            
-            JsonArray contents = new JsonArray();
-            JsonObject contentObj = new JsonObject();
-            contentObj.add("parts", parts);
-            contents.add(contentObj);
-            
+            // Ollama request format
             JsonObject root = new JsonObject();
-            root.add("contents", contents);
+            root.addProperty("model", MODEL_NAME);
+            root.addProperty("prompt", userPrompt);
+            root.addProperty("stream", false);
 
             String jsonInput = new Gson().toJson(root);
 
@@ -50,22 +39,18 @@ public class AIChatService {
                 Scanner s = new Scanner(conn.getInputStream(), StandardCharsets.UTF_8).useDelimiter("\\A");
                 String response = s.hasNext() ? s.next() : "";
                 
-                // Parse response
+                // Parse Ollama response
                 JsonObject responseJson = new Gson().fromJson(response, JsonObject.class);
-                String result = responseJson.getAsJsonArray("candidates")
-                        .get(0).getAsJsonObject()
-                        .getAsJsonObject("content")
-                        .getAsJsonArray("parts")
-                        .get(0).getAsJsonObject()
-                        .get("text").getAsString();
-                backend.util.Logger.info("GeminiServer: Đã nhận phản hồi từ AI (" + result.length() + " ký tự)");
+                String result = responseJson.get("response").getAsString();
+                
+                backend.util.Logger.info("OllamaServer: Đã nhận phản hồi từ AI (" + result.length() + " ký tự)");
                 return result;
             } else {
-                backend.util.Logger.error("GeminiServer: Lỗi API Gemini - Code " + code, null);
-                return "Lỗi AI (Code: " + code + ")";
+                backend.util.Logger.error("OllamaServer: Lỗi API Ollama - Code " + code, null);
+                return "Lỗi AI (Code: " + code + "). Hãy đảm bảo Ollama đang chạy.";
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            backend.util.Logger.error("OllamaServer: Lỗi kết nối AI", e);
             return "Lỗi kết nối AI: " + e.getMessage();
         }
     }

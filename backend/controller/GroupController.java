@@ -48,4 +48,13 @@ public class GroupController {
             return null;
         }
     }
+
+    public boolean joinGroup(int groupId, int userId) {
+        try {
+            return groupRepository.addMember(groupId, userId);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
 }

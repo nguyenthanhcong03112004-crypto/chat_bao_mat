@@ -23,7 +23,7 @@ public class MessageController {
 
     public List<Message> getGroupHistory(int groupId) {
         try {
-            return messageRepository.findByGroup(groupId);
+            return messageRepository.findByGroup(0, groupId); // 0 or current user ID if available in context
         } catch (SQLException e) {
             e.printStackTrace();
             return null;

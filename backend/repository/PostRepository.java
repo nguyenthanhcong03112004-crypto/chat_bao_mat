@@ -1,5 +1,6 @@
 package backend.repository;
 
+import backend.util.Logger;
 import backend.db.DatabaseManager;
 import backend.model.Post;
 import backend.model.Comment;

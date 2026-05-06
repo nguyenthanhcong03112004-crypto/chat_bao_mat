@@ -44,13 +44,15 @@ public class MessageRepository {
 
     public List<Message> findByConversation(int user1, int user2) throws SQLException {
         List<Message> msgs = new ArrayList<>();
-        String sql = "SELECT * FROM messages WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?) ORDER BY sent_at ASC";
+        String sql = "SELECT * FROM messages WHERE ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)) " +
+                     "AND id NOT IN (SELECT message_id FROM hidden_messages WHERE user_id = ?) ORDER BY sent_at ASC";
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, user1);
             pstmt.setInt(2, user2);
             pstmt.setInt(3, user2);
             pstmt.setInt(4, user1);
+            pstmt.setInt(5, user1); // currentUser
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
                     msgs.add(mapResultSetToMessage(rs));
@@ -60,12 +62,13 @@ public class MessageRepository {
         return msgs;
     }
 
-    public List<Message> findByGroup(int groupId) throws SQLException {
+    public List<Message> findByGroup(int userId, int groupId) throws SQLException {
         List<Message> msgs = new ArrayList<>();
-        String sql = "SELECT * FROM messages WHERE group_id = ? ORDER BY sent_at ASC";
+        String sql = "SELECT * FROM messages WHERE group_id = ? AND id NOT IN (SELECT message_id FROM hidden_messages WHERE user_id = ?) ORDER BY sent_at ASC";
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, groupId);
+            pstmt.setInt(2, userId);
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
                     msgs.add(mapResultSetToMessage(rs));
@@ -93,6 +96,87 @@ public class MessageRepository {
         }
     }
 
+    public boolean unsendMessage(int messageId) throws SQLException {
+        String sql = "UPDATE messages SET is_unsent = 1, content = 'Tin nhắn đã bị gỡ', content_type = 'text', file_path = NULL WHERE id = ?";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, messageId);
+            return pstmt.executeUpdate() > 0;
+        }
+    }
+
+    public boolean hideMessage(int userId, int messageId) throws SQLException {
+        String sql = "INSERT IGNORE INTO hidden_messages (user_id, message_id) VALUES (?, ?)";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, userId);
+            pstmt.setInt(2, messageId);
+            return pstmt.executeUpdate() > 0;
+        }
+    }
+
+    public boolean pinMessage(int messageId, boolean isPinned) throws SQLException {
+        String sql = "UPDATE messages SET is_pinned = ? WHERE id = ?";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setBoolean(1, isPinned);
+            pstmt.setInt(2, messageId);
+            return pstmt.executeUpdate() > 0;
+        }
+    }
+
+    public boolean saveMessage(int userId, int messageId) throws SQLException {
+        String sql = "INSERT IGNORE INTO saved_messages (user_id, message_id) VALUES (?, ?)";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, userId);
+            pstmt.setInt(2, messageId);
+            return pstmt.executeUpdate() > 0;
+        }
+    }
+
+    public List<Message> searchMessages(int userId, int partnerId, String keyword) throws SQLException {
+        List<Message> msgs = new ArrayList<>();
+        String sql = "SELECT * FROM messages WHERE ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)) " +
+                     "AND content LIKE ? AND is_unsent = 0 AND id NOT IN (SELECT message_id FROM hidden_messages WHERE user_id = ?) ORDER BY sent_at DESC";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, userId);
+            pstmt.setInt(2, partnerId);
+            pstmt.setInt(3, partnerId);
+            pstmt.setInt(4, userId);
+            pstmt.setString(5, "%" + keyword + "%");
+            pstmt.setInt(6, userId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    msgs.add(mapResultSetToMessage(rs));
+                }
+            }
+        }
+        return msgs;
+    }
+
+    public List<Message> getMediaMessages(int userId, int partnerId, String type) throws SQLException {
+        List<Message> msgs = new ArrayList<>();
+        String sql = "SELECT * FROM messages WHERE ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)) " +
+                     "AND content_type = ? AND is_unsent = 0 AND id NOT IN (SELECT message_id FROM hidden_messages WHERE user_id = ?) ORDER BY sent_at DESC";
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, userId);
+            pstmt.setInt(2, partnerId);
+            pstmt.setInt(3, partnerId);
+            pstmt.setInt(4, userId);
+            pstmt.setString(5, type);
+            pstmt.setInt(6, userId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    msgs.add(mapResultSetToMessage(rs));
+                }
+            }
+        }
+        return msgs;
+    }
+
     private Message mapResultSetToMessage(ResultSet rs) throws SQLException {
         Message msg = new Message();
         msg.setId(rs.getInt("id"));
@@ -109,6 +193,11 @@ public class MessageRepository {
         msg.setSentAt(rs.getTimestamp("sent_at"));
         int rtmId = rs.getInt("reply_to_message_id");
         if (!rs.wasNull()) msg.setReplyToMessageId(rtmId);
+        
+        // Use column existence check to support older schemas
+        try { msg.setUnsent(rs.getBoolean("is_unsent")); } catch (Exception e) { /* ignore */ }
+        try { msg.setPinned(rs.getBoolean("is_pinned")); } catch (Exception e) { /* ignore */ }
+        
         return msg;
     }
 }
